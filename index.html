@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A0B0D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>热量记账</title>
+<style>
+  :root{
+    --bg:#0A0B0D; --card:#14161A; --card2:#1B1E23; --line:#24272D;
+    --text:#F3F4F6; --dim:#8B909A; --green:#4ADE80; --red:#FF6161;
+    --amber:#F5A524; --blue:#5B9DFF;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;}
+  body{padding:0 0 84px;max-width:520px;margin:0 auto;}
+  .wrap{padding:14px 16px 0}
+  /* 顶栏 */
+  .top{display:flex;align-items:center;justify-content:space-between;padding:8px 2px 4px}
+  .top h1{font-size:17px;font-weight:600;margin:0;letter-spacing:.5px}
+  .icon-btn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;
+    background:transparent;border:none;color:var(--dim);font-size:17px;cursor:pointer}
+  .icon-btn:active{background:#1B1E23}
+  /* 日期 */
+  .datebar{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px}
+  .datebar button{background:none;border:none;color:var(--dim);font-size:20px;padding:6px 14px;cursor:pointer}
+  .datebar .mid{text-align:center;line-height:1.35}
+  .datebar .d1{font-size:15px;font-weight:600}
+  .datebar .d2{font-size:11px;color:var(--green);margin-top:2px}
+  /* 卡片 */
+  .card{background:var(--card);border-radius:18px;padding:16px;margin-bottom:12px;
+    border:1px solid rgba(255,255,255,.04)}
+  /* 大数字 */
+  .kcal{text-align:center;padding:6px 0 2px}
+  .kcal .num{font-size:62px;font-weight:700;line-height:1;letter-spacing:-2px;
+    font-variant-numeric:tabular-nums}
+  .kcal .unit{font-size:15px;color:var(--dim);margin-left:5px}
+  .kcal .sub{font-size:12.5px;color:var(--dim);margin-top:8px}
+  .kcal .sub b{color:var(--text);font-weight:600}
+  .over{color:var(--red)!important}
+  /* 宏量 */
+  .macro{margin-top:14px}
+  .mrow{display:flex;align-items:center;justify-content:space-between;font-size:13.5px;margin-bottom:6px}
+  .mname{display:flex;align-items:center;gap:7px;color:#D6D9DE}
+  .dot{width:8px;height:8px;border-radius:50%}
+  .mval{font-variant-numeric:tabular-nums;color:#C9CDD4}
+  .mval b{color:var(--text)}
+  .bar{height:9px;border-radius:99px;background:#23262C;overflow:hidden;margin-bottom:15px}
+  .bar i{display:block;height:100%;border-radius:99px;transition:width .35s ease}
+  .hint{font-size:11.5px;color:var(--dim);text-align:center;margin-top:4px;line-height:1.6;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.2px}
+  /* 记一笔 */
+  .sec-title{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 10px}
+  .sec-title h2{font-size:15px;margin:0;font-weight:600}
+  .sec-title a{font-size:12.5px;color:var(--blue);text-decoration:none;cursor:pointer}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{background:var(--card2);border:1px solid rgba(255,255,255,.05);color:#DFE2E7;
+    padding:10px 14px;border-radius:12px;font-size:13.5px;cursor:pointer;user-select:none;
+    display:flex;align-items:center;gap:8px}
+  .chip:active{background:#272B31;transform:scale(.97)}
+  .chip .k{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .chip.ghost{background:transparent;border-style:dashed;color:var(--dim)}
+  /* 记录列表 */
+  .entry{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .entry:last-child{border-bottom:none}
+  .entry .en{flex:1;min-width:0}
+  .entry .en .n{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .entry .en .m{font-size:11px;color:var(--dim);margin-top:3px;font-variant-numeric:tabular-nums}
+  .entry .ek{font-size:14.5px;font-variant-numeric:tabular-nums;color:#DDE0E5;font-weight:500}
+  .entry .del{background:none;border:none;color:#5A5F68;font-size:16px;padding:6px 2px 6px 8px;cursor:pointer}
+  .empty{color:#5C6169;font-size:13px;text-align:center;padding:22px 0}
+  /* 底栏 */
+  .tabs{position:fixed;bottom:0;left:0;right:0;max-width:520px;margin:0 auto;
+    display:flex;background:rgba(14,15,18,.92);backdrop-filter:blur(14px);
+    border-top:1px solid var(--line);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+  .tab{flex:1;text-align:center;font-size:11px;color:#6D737C;cursor:pointer;padding:4px 0}
+  .tab .ti{display:block;font-size:19px;margin-bottom:2px;line-height:1}
+  .tab.on{color:var(--green)}
+  /* 遮罩层（搜索 / 设置 / 克数） */
+  .sheet{position:fixed;inset:0;background:var(--bg);z-index:20;display:none;
+    flex-direction:column;max-width:520px;margin:0 auto}
+  .sheet.on{display:flex}
+  .sheet header{display:flex;align-items:center;gap:10px;padding:14px 14px 10px}
+  .sheet header input{flex:1;background:var(--card2);border:1px solid var(--line);color:var(--text);
+    border-radius:12px;padding:11px 13px;font-size:14px;outline:none}
+  .sheet header button{background:none;border:none;color:var(--blue);font-size:14px;cursor:pointer}
+  .sheet .body{flex:1;overflow:auto;padding:0 16px 30px;-webkit-overflow-scrolling:touch}
+  .fitem{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);cursor:pointer}
+  .fitem .fn{flex:1}
+  .fitem .fn .n{font-size:14.5px}
+  .fitem .fn .u{font-size:11px;color:var(--dim);margin-top:3px}
+  .fitem .fk{font-size:13.5px;color:#C9CDD4;font-variant-numeric:tabular-nums}
+  .fitem:active{background:#15181C}
+  /* 设置 */
+  .field{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--line)}
+  .field label{font-size:14px}
+  .field input{width:110px;text-align:right;background:var(--card2);border:1px solid var(--line);
+    color:var(--text);border-radius:10px;padding:9px 11px;font-size:14px;outline:none;
+    font-variant-numeric:tabular-nums}
+  .btn{display:block;width:100%;padding:14px;border-radius:14px;border:none;font-size:15px;
+    font-weight:600;margin-top:14px;cursor:pointer}
+  .btn.primary{background:var(--green);color:#08120B}
+  .btn.sec{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .btn.danger{background:transparent;color:var(--red);border:1px solid rgba(255,97,97,.3)}
+  .note{font-size:11.5px;color:#6B7079;line-height:1.7;margin:12px 2px}
+  /* 克数弹层 */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:30;display:none;
+    align-items:flex-end;justify-content:center}
+  .modal.on{display:flex}
+  .modal .box{background:var(--card);width:100%;max-width:520px;border-radius:22px 22px 0 0;
+    padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+  .modal h3{margin:0 0 4px;font-size:16px}
+  .modal .sm{font-size:12px;color:var(--dim);margin-bottom:16px}
+  .gramrow{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+  .gramrow input{flex:1;background:var(--card2);border:1px solid var(--line);color:var(--text);
+    border-radius:12px;padding:14px;font-size:22px;text-align:center;outline:none;
+    font-variant-numeric:tabular-nums}
+  .gramrow span{color:var(--dim);font-size:14px}
+  .preview{text-align:center;font-size:12.5px;color:var(--dim);margin-bottom:6px}
+  .row2{display:flex;gap:10px}
+  .row2 .btn{margin-top:0}
+  /* 统计 */
+  .statrow{display:flex;justify-content:space-between;padding:11px 0;font-size:13.5px;border-bottom:1px solid var(--line)}
+  .statrow span:last-child{font-variant-numeric:tabular-nums;color:#D6D9DE}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>热量记账</h1>
+    <button class="icon-btn" onclick="openSettings()">⚙</button>
+  </div>
+
+  <div class="datebar">
+    <button onclick="shiftDay(-1)">‹</button>
+    <div class="mid">
+      <div class="d1" id="dateLabel">—</div>
+      <div class="d2" id="dateSub"></div>
+    </div>
+    <button onclick="shiftDay(1)">›</button>
+  </div>
+
+  <div class="card">
+    <div class="kcal">
+      <div><span class="num" id="kcalNum">0</span><span class="unit">kcal</span></div>
+      <div class="sub" id="kcalSub"></div>
+    </div>
+    <div class="macro" id="macroBox"></div>
+    <div class="hint" id="hintLine"></div>
+  </div>
+
+  <div class="sec-title"><h2>记一笔</h2><a onclick="openSearch()">全部食物 ›</a></div>
+  <div class="chips" id="quickChips"></div>
+
+  <div class="sec-title"><h2>今日吃了</h2><a id="totalCount"></a></div>
+  <div class="card" id="entries" style="padding:4px 16px"></div>
+</div>
+
+<div class="tabs">
+  <div class="tab on" data-tab="today" onclick="setTab('today')"><span class="ti">◎</span>今日</div>
+  <div class="tab" data-tab="lib" onclick="openSearch()"><span class="ti">☰</span>食物库</div>
+  <div class="tab" data-tab="stat" onclick="setTab('stat')"><span class="ti">◫</span>统计</div>
+</div>
+
+<!-- 搜索 / 食物库 -->
+<div class="sheet" id="searchSheet">
+  <header>
+    <input id="q" placeholder="搜食物…（米饭 / 鸡胸 / 牛肉）" oninput="renderList()">
+    <button onclick="closeSearch()">关闭</button>
+  </header>
+  <div class="body" id="listBody"></div>
+</div>
+
+<!-- 克数 -->
+<div class="modal" id="gramModal">
+  <div class="box">
+    <h3 id="gmName">—</h3>
+    <div class="sm" id="gmBase"></div>
+    <div class="gramrow">
+      <input id="gmInput" type="number" inputmode="decimal" oninput="gmPreview()">
+      <span>克</span>
+    </div>
+    <div class="preview" id="gmPrev"></div>
+    <div class="row2">
+      <button class="btn sec" onclick="closeGram()">取消</button>
+      <button class="btn primary" onclick="confirmGram()">加入今天</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="sheet" id="setSheet">
+  <header><strong style="flex:1;font-size:16px">每日目标</strong><button onclick="closeSettings()">完成</button></header>
+  <div class="body">
+    <div class="card" style="margin-top:6px">
+      <div class="field"><label>热量 (kcal)</label><input id="tKcal" type="number" inputmode="numeric"></div>
+      <div class="field"><label>碳水 (g)</label><input id="tCarb" type="number" inputmode="numeric"></div>
+      <div class="field"><label>蛋白质 (g)</label><input id="tPro" type="number" inputmode="numeric"></div>
+      <div class="field" style="border-bottom:none"><label>脂肪 (g)</label><input id="tFat" type="number" inputmode="numeric"></div>
+    </div>
+    <div class="note">按你的体重和目标设就行：减脂大约 体重×26 kcal、蛋白 体重×1.6 g；维持吃体重×32 kcal。</div>
+    <button class="btn primary" onclick="saveTargets()">保存目标</button>
+    <button class="btn sec" onclick="openCustom()">＋ 新增自定义食物</button>
+    <button class="btn sec" onclick="exportData()">导出数据 (JSON)</button>
+    <button class="btn sec" onclick="document.getElementById('impFile').click()">导入数据</button>
+    <input type="file" id="impFile" accept="application/json" style="display:none" onchange="importData(this)">
+    <button class="btn danger" onclick="clearAll()">清空全部记录</button>
+    <div class="note">数据存在这台设备的浏览器里，不上传。换设备用「导出 / 导入」搬。</div>
+  </div>
+</div>
+
+<script>
+/* ---------- 食物库：值为每 100g 可食部 ---------- */
+const FOODS = [
+  {n:"熟米饭",       k:116, c:25.9, p:2.6,  f:0.3,  u:"1 碗（150g）", g:150},
+  {n:"生米（大米）", k:346, c:77.9, p:7.4,  f:0.8,  u:"1 两（50g）", g:50},
+  {n:"馒头",         k:223, c:47.0, p:7.0,  f:1.1,  u:"1 个（100g）", g:100},
+  {n:"面条（煮熟）", k:110, c:23.0, p:4.0,  f:0.4,  u:"1 碗（200g）", g:200},
+  {n:"燕麦片",       k:377, c:61.0, p:13.0, f:7.0,  u:"1 份（40g）", g:40},
+  {n:"全麦面包",     k:246, c:41.0, p:9.0,  f:3.0,  u:"1 片（35g）", g:35},
+  {n:"鸡胸肉（熟）", k:165, c:0,    p:31.0, f:3.6,  u:"1 块（120g）", g:120},
+  {n:"鸡腿（去皮）", k:181, c:0,    p:24.0, f:9.0,  u:"1 个（110g）", g:110},
+  {n:"沙县去皮鸭腿", k:180, c:0,    p:20.0, f:11.0, u:"1 个（120g）", g:120},
+  {n:"卤牛肉",       k:190, c:2.0,  p:26.0, f:8.0,  u:"1 份（100g）", g:100},
+  {n:"牛肉（瘦，生）",k:143,c:1.0,  p:21.0, f:6.0,  u:"1 份（100g）", g:100},
+  {n:"猪肉（里脊）", k:155, c:0,    p:20.0, f:8.0,  u:"1 份（100g）", g:100},
+  {n:"三文鱼",       k:208, c:0,    p:20.0, f:13.0, u:"1 块（120g）", g:120},
+  {n:"虾仁",         k:99,  c:0.2,  p:20.0, f:1.4,  u:"1 份（100g）", g:100},
+  {n:"鸡蛋",         k:143, c:1.1,  p:12.6, f:9.9,  u:"1 个（50g）", g:50},
+  {n:"蛋白粉",       k:400, c:8.0,  p:75.0, f:6.0,  u:"1 勺（30g）", g:30},
+  {n:"牛奶",         k:66,  c:5.0,  p:3.3,  f:3.6,  u:"1 盒（250ml）", g:250},
+  {n:"无糖酸奶",     k:72,  c:9.0,  p:3.0,  f:3.0,  u:"1 杯（150g）", g:150},
+  {n:"豆浆（无糖）", k:31,  c:1.2,  p:3.0,  f:1.6,  u:"1 杯（300ml）", g:300},
+  {n:"北豆腐",       k:82,  c:4.2,  p:8.1,  f:3.7,  u:"1 块（150g）", g:150},
+  {n:"香蕉（带皮）", k:93,  c:22.0, p:1.4,  f:0.2,  u:"1 根（可食 80g）", g:80},
+  {n:"苹果",         k:52,  c:14.0, p:0.3,  f:0.2,  u:"1 个（可食 180g）", g:180},
+  {n:"橙子",         k:47,  c:11.0, p:0.9,  f:0.1,  u:"1 个（可食 150g）", g:150},
+  {n:"西兰花",       k:34,  c:7.0,  p:2.8,  f:0.4,  u:"1 份（150g）", g:150},
+  {n:"生菜/沙拉菜",  k:15,  c:2.5,  p:1.2,  f:0.2,  u:"1 份（100g）", g:100},
+  {n:"土豆",         k:77,  c:17.0, p:2.0,  f:0.1,  u:"1 个（150g）", g:150},
+  {n:"玉米（煮熟）", k:112, c:24.0, p:3.4,  f:1.2,  u:"1 根（可食 150g）", g:150},
+  {n:"花生（炒）",   k:574, c:16.0, p:26.0, f:49.0, u:"1 小把（20g）", g:20},
+  {n:"核桃",         k:654, c:14.0, p:15.0, f:65.0, u:"1 把（20g）", g:20},
+  {n:"食用油",       k:884, c:0,    p:0,    f:100,  u:"1 勺（10g）", g:10},
+  {n:"食其家牛肉饭（中）", k:153, c:20.0, p:5.4, f:5.2, u:"1 份（约 480g）", g:480},
+  {n:"沙县拌面",     k:180, c:28.0, p:6.0,  f:5.0,  u:"1 份（250g）", g:250},
+  {n:"兰州拉面（牛肉）", k:118, c:18.0, p:6.5, f:2.6, u:"1 碗（600g）", g:600},
+  {n:"汉堡（牛肉）", k:250, c:27.0, p:13.0, f:10.0, u:"1 个（200g）", g:200},
+  {n:"薯条",         k:312, c:41.0, p:3.4,  f:15.0, u:"中份（120g）", g:120},
+  {n:"可乐",         k:42,  c:10.6, p:0,    f:0,    u:"1 罐（330ml）", g:330},
+  {n:"奶茶（全糖）", k:70,  c:11.0, p:1.0,  f:2.5,  u:"1 杯（500ml）", g:500},
+  {n:"啤酒",         k:43,  c:3.6,  p:0.3,  f:0,    u:"1 罐（330ml）", g:330},
+  {n:"黑咖啡（无糖）", k:2, c:0,    p:0.1,  f:0,    u:"1 杯（250ml）", g:250}
+];
+
+/* ---------- 存储 ---------- */
+const KEY = "kcal-log-v1";
+let DB = load();
+function load(){
+  try{
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if(d && d.logs) return d;
+  }catch(e){}
+  return {targets:{kcal:2365, carb:284, pro:160, fat:66}, logs:{}, custom:[]};
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(DB)); }
+
+function allFoods(){ return FOODS.concat(DB.custom || []); }
+
+/* ---------- 日期 ---------- */
+let cur = new Date();
+function ymd(d){
+  const m = String(d.getMonth()+1).padStart(2,"0");
+  const day = String(d.getDate()).padStart(2,"0");
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+const WD = ["周日","周一","周二","周三","周四","周五","周六"];
+function renderDate(){
+  const today = new Date();
+  const isToday = ymd(cur) === ymd(today);
+  const y = new Date(today); y.setDate(y.getDate()-1);
+  const isYest = ymd(cur) === ymd(y);
+  document.getElementById("dateLabel").textContent =
+    `${cur.getMonth()+1}月${cur.getDate()}日 ${WD[cur.getDay()]}`;
+  const sub = document.getElementById("dateSub");
+  sub.textContent = isToday ? "今天" : (isYest ? "昨天" : "");
+  sub.style.color = isToday ? "var(--green)" : "var(--dim)";
+}
+function shiftDay(n){ cur.setDate(cur.getDate()+n); renderAll(); }
+
+/* ---------- 记录 ---------- */
+function items(){ return DB.logs[ymd(cur)] || []; }
+function totals(){
+  const t = {k:0,c:0,p:0,f:0};
+  for(const it of items()){ t.k+=it.k; t.c+=it.c; t.p+=it.p; t.f+=it.f; }
+  return t;
+}
+function addItem(food, grams){
+  const r = grams/100;
+  const item = {
+    id: Date.now()+"-"+Math.random().toString(36).slice(2,6),
+    n: food.n, g: grams,
+    k: +(food.k*r).toFixed(1),
+    c: +(food.c*r).toFixed(1),
+    p: +(food.p*r).toFixed(1),
+    f: +(food.f*r).toFixed(1)
+  };
+  const key = ymd(cur);
+  (DB.logs[key] = DB.logs[key] || []).push(item);
+  save(); renderAll();
+}
+function delItem(id){
+  const key = ymd(cur);
+  DB.logs[key] = (DB.logs[key]||[]).filter(x=>x.id!==id);
+  if(!DB.logs[key].length) delete DB.logs[key];
+  save(); renderAll();
+}
+
+/* ---------- 渲染 ---------- */
+function renderAll(){
+  renderDate();
+  const t = totals(), g = DB.targets;
+  const over = t.k > g.kcal;
+
+  document.getElementById("kcalNum").textContent = Math.round(t.k);
+  document.getElementById("kcalNum").className = "num" + (over ? " over" : "");
+  const diff = Math.round(Math.abs(g.kcal - t.k));
+  document.getElementById("kcalSub").innerHTML = over
+    ? `目标 <b>${g.kcal}</b> kcal · 已超 <b class="over">${diff}</b> kcal`
+    : `目标 <b>${g.kcal}</b> kcal · 还可吃 <b>${diff}</b> kcal`;
+
+  // 宏量
+  const macros = [
+    {name:"碳水",   val:t.c, tgt:g.carb,  color:"#F5B301"},
+    {name:"蛋白质", val:t.p, tgt:g.pro,   color:"#3DD68C"},
+    {name:"脂肪",   val:t.f, tgt:g.fat,   color:"#FF8A3D"}
+  ];
+  document.getElementById("macroBox").innerHTML = macros.map(m=>{
+    const pct = Math.min(100, m.val / m.tgt * 100);
+    const isOver = m.val > m.tgt;
+    return `<div class="mrow">
+        <span class="mname"><i class="dot" style="background:${m.color}"></i>${m.name}</span>
+        <span class="mval"><b>${m.val.toFixed(1)}</b> / ${m.tgt} g
+          <span class="${isOver?'over':''}" style="margin-left:6px">
+            ${isOver ? '超 ' + (m.val-m.tgt).toFixed(1) : Math.round(m.val/m.tgt*100) + '%'}
+          </span></span>
+      </div>
+      <div class="bar"><i style="width:${pct}%;background:${isOver?'var(--red)':m.color}"></i></div>`;
+  }).join("");
+
+  document.getElementById("hintLine").innerHTML = macros.map(m=>{
+    const d = m.tgt - m.val;
+    const nm = m.name.length > 2 ? m.name.slice(0,1) : m.name;
+    return d >= 0
+      ? `${nm}剩 <b style="color:#D6D9DE">${d.toFixed(0)}</b>`
+      : `${nm}超 <b class="over">${(-d).toFixed(0)}</b>`;
+  }).join(" · ");
+
+  // 快捷
+  renderQuick();
+
+  // 列表
+  const list = items();
+  document.getElementById("totalCount").textContent = list.length ? `${list.length} 项` : "";
+  document.getElementById("entries").innerHTML = list.length
+    ? list.map(it=>`<div class="entry">
+        <div class="en">
+          <div class="n">${esc(it.n)}</div>
+          <div class="m">${it.g} g · 碳 ${it.c} / 蛋 ${it.p} / 脂 ${it.f}</div>
+        </div>
+        <div class="ek">${Math.round(it.k)}</div>
+        <button class="del" onclick="delItem('${it.id}')">✕</button>
+      </div>`).join("")
+    : `<div class="empty">还没记东西。上面点一下，或者去食物库搜。</div>`;
+}
+
+function renderQuick(){
+  // 最近用过的 + 默认常用
+  const recent = [];
+  for(const k of Object.keys(DB.logs).sort().reverse()){
+    for(const it of DB.logs[k]){
+      const f = allFoods().find(x=>x.n === it.n);
+      if(f && !recent.find(r=>r.n===f.n)) recent.push(f);
+    }
+    if(recent.length >= 6) break;
+  }
+  const defaults = ["熟米饭","鸡蛋","鸡胸肉（熟）","蛋白粉","卤牛肉","香蕉（带皮）"]
+    .map(n=>allFoods().find(x=>x.n===n)).filter(Boolean);
+  const pick = [];
+  for(const f of recent.concat(defaults)) if(!pick.find(x=>x.n===f.n)) pick.push(f);
+  document.getElementById("quickChips").innerHTML =
+    pick.slice(0,8).map(f=>`<div class="chip" onclick="openGram('${esc(f.n)}')">
+        ${esc(f.n)} <span class="k">${Math.round(f.k*f.g/100)}</span></div>`).join("")
+    + `<div class="chip ghost" onclick="openSearch()">＋ 搜索</div>`;
+}
+
+function esc(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- 搜索 ---------- */
+function openSearch(){
+  document.getElementById("searchSheet").classList.add("on");
+  document.getElementById("q").value = "";
+  renderList();
+  setTimeout(()=>document.getElementById("q").focus(), 120);
+}
+function closeSearch(){ document.getElementById("searchSheet").classList.remove("on"); }
+function renderList(){
+  const q = (document.getElementById("q").value || "").trim();
+  const list = allFoods().filter(f=>!q || f.n.includes(q));
+  document.getElementById("listBody").innerHTML = list.length
+    ? list.map(f=>`<div class="fitem" onclick="openGram('${esc(f.n)}')">
+        <div class="fn"><div class="n">${esc(f.n)}</div>
+        <div class="u">${esc(f.u)} · ${Math.round(f.k*f.g/100)} kcal</div></div>
+        <div class="fk">${Math.round(f.k)}<span style="color:var(--dim);font-size:11px">/100g</span></div>
+      </div>`).join("")
+    : `<div class="empty">没找到「${esc(q)}」，设置里可以自己加一个。</div>`;
+}
+
+/* ---------- 克数 ---------- */
+let gmFood = null;
+function openGram(name){
+  const f = allFoods().find(x=>x.n===name);
+  if(!f) return;
+  gmFood = f;
+  document.getElementById("gmName").textContent = f.n;
+  document.getElementById("gmBase").textContent = `每 100g：${f.k} kcal · 碳 ${f.c} · 蛋 ${f.p} · 脂 ${f.f}`;
+  document.getElementById("gmInput").value = f.g;
+  gmPreview();
+  document.getElementById("gramModal").classList.add("on");
+}
+function gmPreview(){
+  if(!gmFood) return;
+  const g = parseFloat(document.getElementById("gmInput").value) || 0;
+  const r = g/100;
+  document.getElementById("gmPrev").textContent =
+    `${Math.round(gmFood.k*r)} kcal · 碳 ${(gmFood.c*r).toFixed(1)} · 蛋 ${(gmFood.p*r).toFixed(1)} · 脂 ${(gmFood.f*r).toFixed(1)}`;
+}
+function closeGram(){ document.getElementById("gramModal").classList.remove("on"); }
+function confirmGram(){
+  const g = parseFloat(document.getElementById("gmInput").value) || 0;
+  if(g <= 0) return;
+  addItem(gmFood, g);
+  closeGram(); closeSearch();
+}
+
+/* ---------- 设置 ---------- */
+function openSettings(){
+  const g = DB.targets;
+  document.getElementById("tKcal").value = g.kcal;
+  document.getElementById("tCarb").value = g.carb;
+  document.getElementById("tPro").value = g.pro;
+  document.getElementById("tFat").value = g.fat;
+  document.getElementById("setSheet").classList.add("on");
+}
+function closeSettings(){ document.getElementById("setSheet").classList.remove("on"); renderAll(); }
+function saveTargets(){
+  const n = id => Math.max(1, parseFloat(document.getElementById(id).value) || 0);
+  DB.targets = {kcal:Math.round(n("tKcal")), carb:Math.round(n("tCarb")),
+                pro:Math.round(n("tPro")), fat:Math.round(n("tFat"))};
+  save(); closeSettings(); renderAll();
+  toast("目标已保存");
+}
+
+let customStage = 0, customDraft = null;
+function openCustom(){
+  if(customStage === 0){
+    const name = prompt("食物名称（例如：妈妈炒的青菜）");
+    if(!name) return;
+    customDraft = {n:name.trim()};
+    customStage = 1;
+    const k = prompt(`${name} 每 100g 多少 kcal？`);
+    if(k === null){ customStage = 0; return; }
+    customDraft.k = parseFloat(k) || 0;
+    customStage = 2;
+    const c = prompt("每 100g 碳水 (g)？不知道填 0");
+    customDraft.c = parseFloat(c) || 0;
+    customStage = 3;
+    const p = prompt("每 100g 蛋白质 (g)？");
+    customDraft.p = parseFloat(p) || 0;
+    customStage = 4;
+    const f = prompt("每 100g 脂肪 (g)？");
+    customDraft.f = parseFloat(f) || 0;
+    customStage = 5;
+    const g = prompt("一份大概多少克？", "100");
+    customDraft.g = parseFloat(g) || 100;
+    customDraft.u = `1 份（${customDraft.g}g）`;
+    DB.custom.push(customDraft);
+    save();
+    customStage = 0; customDraft = null;
+    toast("已加入食物库");
+  }
+}
+
+/* ---------- 导入导出 ---------- */
+function exportData(){
+  const blob = new Blob([JSON.stringify(DB, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `热量记录_${ymd(new Date())}.json`;
+  a.click();
+  toast("已导出");
+}
+function importData(input){
+  const file = input.files[0];
+  if(!file) return;
+  const fr = new FileReader();
+  fr.onload = () => {
+    try{
+      const d = JSON.parse(fr.result);
+      if(!d.logs) throw 0;
+      DB = d; save(); renderAll(); toast("导入成功");
+    }catch(e){ toast("文件不对"); }
+  };
+  fr.readAsText(file);
+  input.value = "";
+}
+function clearAll(){
+  if(!confirm("清空全部记录和目标？清完不能恢复。")) return;
+  DB = {targets:{kcal:2365, carb:284, pro:160, fat:66}, logs:{}, custom:[]};
+  save(); closeSettings(); renderAll(); toast("已清空");
+}
+
+/* ---------- 统计 ---------- */
+function setTab(t){
+  document.querySelectorAll(".tab").forEach(el=>el.classList.toggle("on", el.dataset.tab===t));
+  if(t === "today"){ renderAll(); }
+  if(t === "stat"){ showStats(); }
+}
+function showStats(){
+  const days = Object.keys(DB.logs).sort().slice(-7);
+  if(!days.length){ toast("还没有数据"); setTab("today"); return; }
+  const rows = days.map(d=>{
+    const sum = DB.logs[d].reduce((a,it)=>({k:a.k+it.k,c:a.c+it.c,p:a.p+it.p,f:a.f+it.f}),{k:0,c:0,p:0,f:0});
+    return `<div class="statrow"><span>${d}</span>
+      <span>${Math.round(sum.k)} kcal · 蛋 ${sum.p.toFixed(0)} g</span></div>`;
+  }).join("");
+  const avg = days.reduce((a,d)=>a+DB.logs[d].reduce((x,it)=>x+it.k,0),0)/days.length;
+  document.getElementById("searchSheet").classList.add("on");
+  document.getElementById("q").parentElement.style.display = "none";
+  document.getElementById("listBody").innerHTML =
+    `<div class="sec-title"><h2>最近 7 天</h2><a onclick="closeStats()">关闭</a></div>
+     ${rows}
+     <div class="note">日均 <b style="color:#D6D9DE">${Math.round(avg)}</b> kcal · 目标 ${DB.targets.kcal}</div>`;
+}
+function closeStats(){
+  document.getElementById("listBody").innerHTML = "";
+  document.getElementById("q").parentElement.style.display = "";
+  document.getElementById("searchSheet").classList.remove("on");
+  setTab("today");
+}
+
+/* ---------- 提示 ---------- */
+function toast(msg){
+  const el = document.createElement("div");
+  el.textContent = msg;
+  el.style.cssText = "position:fixed;left:50%;bottom:100px;transform:translateX(-50%);"+
+    "background:#262A30;color:#fff;padding:10px 18px;border-radius:12px;font-size:13px;z-index:99;"+
+    "opacity:0;transition:opacity .2s";
+  document.body.appendChild(el);
+  requestAnimationFrame(()=>el.style.opacity=1);
+  setTimeout(()=>{el.style.opacity=0; setTimeout(()=>el.remove(),250)}, 1600);
+}
+
+/* ---------- 启动 ---------- */
+renderAll();
+</script>
+</body>
+</html>
