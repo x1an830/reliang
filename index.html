@@ -208,7 +208,9 @@
     <button class="btn sec" onclick="document.getElementById('impFile').click()">导入数据</button>
     <input type="file" id="impFile" accept="application/json" style="display:none" onchange="importData(this)">
     <button class="btn danger" onclick="clearAll()">清空全部记录</button>
-    <div class="note">数据存在这台设备的浏览器里，不上传。换设备用「导出 / 导入」搬。</div>
+    <div class="note" id="devNote"></div>
+    <button class="btn sec" onclick="restoreBackup()">恢复上一次备份</button>
+    <div class="note">数据存在这台设备的浏览器里，不上传，也不会自动同步。换设备 / 换浏览器 / 换入口（局域网、文件版、微信里打开）都是**另一本账**，用「导出 / 导入」搬。</div>
   </div>
 </div>
 
@@ -268,7 +270,36 @@ function load(){
   }catch(e){}
   return {targets:{kcal:2365, carb:284, pro:160, fat:66}, logs:{}, custom:[]};
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify(DB)); }
+function save(){
+  try{
+    const prev = localStorage.getItem(KEY);
+    if(prev && prev !== JSON.stringify(DB)) localStorage.setItem(KEY + "-bak", prev);
+    localStorage.setItem(KEY, JSON.stringify(DB));
+    localStorage.setItem(KEY + "-ts", String(Date.now()));
+  }catch(e){}
+}
+
+// 设备标识：首次生成，用来区分「这台设备的账本」
+function deviceId(){
+  let id = null;
+  try{ id = localStorage.getItem("kcal-dev"); }catch(e){}
+  if(!id){
+    id = Math.random().toString(36).slice(2,6).toUpperCase();
+    try{ localStorage.setItem("kcal-dev", id); }catch(e){}
+  }
+  return id;
+}
+
+// 备份健康度：有记录 + 上次保存时间
+function backupInfo(){
+  let ts = 0, n = 0;
+  try{
+    ts = parseInt(localStorage.getItem(KEY + "-ts") || "0", 10);
+    const bak = JSON.parse(localStorage.getItem(KEY + "-bak") || "null");
+    if(bak && bak.logs) n = Object.keys(bak.logs).length;
+  }catch(e){}
+  return {ts, n};
+}
 
 function allFoods(){ return FOODS.concat(DB.custom || []); }
 
@@ -455,7 +486,20 @@ function openSettings(){
   document.getElementById("tCarb").value = g.carb;
   document.getElementById("tPro").value = g.pro;
   document.getElementById("tFat").value = g.fat;
+  const bi = backupInfo();
+  const when = bi.ts ? new Date(bi.ts).toLocaleString("zh-CN", {hour12:false}) : "—";
+  document.getElementById("devNote").innerHTML =
+    `本设备账本编号 <b style="color:#D6D9DE">${deviceId()}</b> · 共 ${Object.keys(DB.logs).length} 天记录<br>` +
+    `上次保存 ${when}${bi.n ? ` · 备份含 ${bi.n} 天` : ""}`;
   document.getElementById("setSheet").classList.add("on");
+}
+
+function restoreBackup(){
+  let bak = null;
+  try{ bak = JSON.parse(localStorage.getItem(KEY + "-bak") || "null"); }catch(e){}
+  if(!bak || !bak.logs){ toast("没有可用备份"); return; }
+  if(!confirm("用上一次备份覆盖当前数据？")) return;
+  DB = bak; save(); closeSettings(); renderAll(); toast("已恢复备份");
 }
 function closeSettings(){ document.getElementById("setSheet").classList.remove("on"); renderAll(); }
 function saveTargets(){
