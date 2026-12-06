@@ -267,9 +267,18 @@ let DB = load();
 function load(){
   try{
     const d = JSON.parse(localStorage.getItem(KEY));
-    if(d && d.logs) return d;
+    if(d && d.logs){
+      // 迁移：碳水目标 284 → 264（相应热量 2365 → 2290），只做一次
+      if(d.targets && d.targets.carb === 284 && !d.migratedCarb264){
+        d.targets.carb = 264;
+        d.targets.kcal = 2290;
+        d.migratedCarb264 = true;
+        try{ localStorage.setItem(KEY, JSON.stringify(d)); }catch(e){}
+      }
+      return d;
+    }
   }catch(e){}
-  return {targets:{kcal:2365, carb:284, pro:160, fat:66}, logs:{}, custom:[]};
+  return {targets:{kcal:2290, carb:264, pro:160, fat:66}, logs:{}, custom:[]};
 }
 function save(){
   try{
@@ -566,7 +575,7 @@ function importData(input){
 }
 function clearAll(){
   if(!confirm("清空全部记录和目标？清完不能恢复。")) return;
-  DB = {targets:{kcal:2365, carb:284, pro:160, fat:66}, logs:{}, custom:[]};
+  DB = {targets:{kcal:2290, carb:264, pro:160, fat:66}, logs:{}, custom:[]};
   save(); closeSettings(); renderAll(); toast("已清空");
 }
 
