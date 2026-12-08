@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0A0B0D">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>热量记账</title>
@@ -209,6 +211,7 @@
     <input type="file" id="impFile" accept="application/json" style="display:none" onchange="importData(this)">
     <button class="btn danger" onclick="clearAll()">清空全部记录</button>
     <div class="note" id="devNote"></div>
+    <div class="note" id="verNote" style="color:#5C6169"></div>
     <button class="btn sec" onclick="restoreBackup()">恢复上一次备份</button>
     <div class="note">数据存在这台设备的浏览器里，不上传，也不会自动同步。换设备 / 换浏览器 / 换入口（局域网、文件版、微信里打开）都是**另一本账**，用「导出 / 导入」搬。</div>
   </div>
@@ -268,6 +271,7 @@ const FOODS = [
 
 /* ---------- 存储 ---------- */
 const KEY = "kcal-log-v1";
+const APP_VER = "v1.4 · 47 食物";
 let DB = load();
 function load(){
   try{
@@ -503,6 +507,7 @@ function openSettings(){
   document.getElementById("tFat").value = g.fat;
   const bi = backupInfo();
   const when = bi.ts ? new Date(bi.ts).toLocaleString("zh-CN", {hour12:false}) : "—";
+  document.getElementById("verNote").textContent = "当前版本 " + APP_VER + " · 若这里是旧数字，说明浏览器还在用缓存";
   document.getElementById("devNote").innerHTML =
     `本设备账本编号 <b style="color:#D6D9DE">${deviceId()}</b> · 共 ${Object.keys(DB.logs).length} 天记录<br>` +
     `上次保存 ${when}${bi.n ? ` · 备份含 ${bi.n} 天` : ""}`;
